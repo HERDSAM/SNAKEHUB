@@ -1,0 +1,183 @@
+-- [[ CONFIGURAÇÕES E ESTADOS ]]
+local States = {
+    Wallhack = false,
+    Skeleton = false,
+    ESPColor = Color3.fromRGB(255, 0, 0),
+    Transparency = 0.5
+}
+
+-- [[ CRIAÇÃO DA INTERFACE ]]
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local Container = Instance.new("ScrollingFrame")
+local UIListLayout = Instance.new("UIListLayout")
+
+ScreenGui.Name = "AdminMenu_Xeno_V2"
+ScreenGui.Parent = game.CoreGui
+ScreenGui.ResetOnSpawn = false
+
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Position = UDim2.new(0.1, 0, 0.1, 0)
+MainFrame.Size = UDim2.new(0, 220, 0, 350)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 10)
+Corner.Parent = MainFrame
+
+Title.Name = "Title"
+Title.Parent = MainFrame
+Title.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "XENO ADMIN MENU V2"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.ZIndex = 2
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = Title
+
+Container.Name = "Container"
+Container.Parent = MainFrame
+Container.BackgroundTransparency = 1
+Container.Position = UDim2.new(0, 10, 0, 50)
+Container.Size = UDim2.new(0, 200, 0, 290)
+Container.CanvasSize = UDim2.new(0, 0, 2, 0)
+Container.ScrollBarThickness = 4
+
+UIListLayout.Parent = Container
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 8)
+
+-- [[ LÓGICA DO SKELETON ESP ]]
+local function CreateLine(p1, p2)
+    local line = Instance.new("LineHandleAdornment")
+    line.Name = "SkeletonLine"
+    line.Length = (p1 - p2).Magnitude
+    line.Thickness = 2
+    line.Color3 = States.ESPColor
+    line.ZIndex = 10
+    line.Adornee = p1.Parent
+    line.CFrame = CFrame.new(p1.Position, p2.Position)
+    line.Parent = p1.Parent
+    return line
+end
+
+local function UpdateSkeleton(char)
+    if not States.Skeleton then return end
+    
+    -- Definição das conexões do esqueleto (R6 e R15)
+    local joints = {
+        {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+        {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+        {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+        {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+        {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"}
+    }
+
+    for _, joint in ipairs(joints) do
+        local p1 = char:FindFirstChild(joint[1])
+        local p2 = char:FindFirstChild(joint[2])
+        if p1 and p2 then
+            CreateLine(p1, p2)
+        end
+    end
+end
+
+-- [[ LÓGICA DO WALLHACK ]]
+local function ClearESP(char)
+    for _, obj in ipairs(char:GetChildren()) do
+        if obj.Name == "ESP_Highlight" or obj.Name == "SkeletonLine" then
+            obj:Destroy()
+        end
+    end
+end
+
+local function ApplyESP(player)
+    if player == game.Players.LocalPlayer then return end
+    
+    local function onChar(char)
+        task.wait(0.5)
+        
+        -- Wallhack
+        if States.Wallhack then
+            local h = Instance.new("Highlight")
+            h.Name = "ESP_Highlight"
+            h.FillColor = States.ESPColor
+            h.FillTransparency = States.Transparency
+            h.OutlineColor = States.ESPColor
+            h.Parent = char
+        end
+        
+        -- Skeleton
+        if States.Skeleton then
+            UpdateSkeleton(char)
+        end
+    end
+
+    if player.Character then onChar(player.Character) end
+    player.CharacterAdded:Connect(onChar)
+end
+
+-- [[ SISTEMA DE BOTÕES ]]
+local function CreateToggle(name, stateKey)
+    local ToggleBtn = Instance.new("TextButton")
+    local StatusLabel = Instance.new("TextLabel")
+
+    ToggleBtn.Parent = Container
+    ToggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    ToggleBtn.Size = UDim2.new(1, 0, 0, 35)
+    ToggleBtn.Font = Enum.Font.Gotham
+    ToggleBtn.Text = name
+    ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    ToggleBtn.TextSize = 14
+
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 6)
+    BtnCorner.Parent = ToggleBtn
+
+    StatusLabel.Parent = ToggleBtn
+    StatusLabel.Position = UDim2.new(0.7, 0, 0, 0)
+    StatusLabel.Size = UDim2.new(0.3, 0, 1, 0)
+    StatusLabel.BackgroundTransparency = 1
+    StatusLabel.Text = "OFF"
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+    StatusLabel.Font = Enum.Font.GothamBold
+    StatusLabel.TextSize = 12
+
+    ToggleBtn.MouseButton1Click:Connect(function()
+        States[stateKey] = not States[stateKey]
+        
+        if States[stateKey] then
+            StatusLabel.Text = "ON"
+            StatusLabel.TextColor3 = Color3.fromRGB(80, 255, 80)
+            ToggleBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+        else
+            StatusLabel.Text = "OFF"
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+            ToggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        end
+        
+        -- Atualiza todos os jogadores instantaneamente
+        for _, p in ipairs(game.Players:GetPlayers()) do
+            if p.Character then
+                ClearESP(p.Character)
+                if States.Wallhack then ApplyESP(p) end
+                if States.Skeleton then UpdateSkeleton(p.Character) end
+            end
+        end
+    end)
+end
+
+CreateToggle("Wallhack (ESP)", "Wallhack")
+CreateToggle("Skeleton ESP", "Skeleton")
+
+for _, p in ipairs(game.Players:GetPlayers()) do ApplyESP(p) end
+game.Players.PlayerAdded:Connect(ApplyESP)
