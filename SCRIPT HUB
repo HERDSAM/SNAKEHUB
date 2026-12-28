@@ -1,124 +1,753 @@
+-- [[ SERVIÇOS ]] 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- [[ REMOVER UI ANTIGA (SE HOUVER) ]]
+pcall(function()
+    local old = game.CoreGui:FindFirstChild("Blossom_Style_Hub")
+    if old then old:Destroy() end
+end)
+
 -- [[ CONFIGURAÇÕES E ESTADOS ]]
 local States = {
     Wallhack = false,
     Skeleton = false,
-    ESPColor = Color3.fromRGB(255, 0, 0),
-    Transparency = 0.5
+    InfoESP = false,
+    Noclip = false,
+    ShowHealth = true,
+    ShowDistance = true,
+    ESPColor = Color3.fromRGB(255, 255, 255),
+    AccentColor = Color3.fromRGB(142, 82, 255),
+    
+    BgMain = Color3.fromRGB(12, 12, 17),
+    BgSidebar = Color3.fromRGB(13, 13, 18),
+    BgCard = Color3.fromRGB(20, 20, 28),
+    BgControl = Color3.fromRGB(14, 14, 20),
+    BorderColor = Color3.fromRGB(35, 35, 50),
+    Accent = Color3.fromRGB(142, 82, 255),
+    AccentDim = Color3.fromRGB(34, 27, 54),
+    TextWhite = Color3.fromRGB(242, 242, 250),
+    TextGray = Color3.fromRGB(132, 132, 158)
 }
 
--- [[ CRIAÇÃO DA INTERFACE ]]
-local ScreenGui = Instance.new("ScreenGui")
-local MainFrame = Instance.new("Frame")
-local Title = Instance.new("TextLabel")
-local Container = Instance.new("ScrollingFrame")
-local UIListLayout = Instance.new("UIListLayout")
+-- [[ HELPERS VISUAIS ]]
+local function AddCorner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = parent
+    return c
+end
 
-ScreenGui.Name = "AdminMenu_Xeno_V2"
+local function AddStroke(parent, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color or States.BorderColor
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Parent = parent
+    return s
+end
+
+local function CreateCubeIcon(parent, color)
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.new(0, 18, 0, 18)
+    holder.BackgroundTransparency = 1
+    holder.Parent = parent
+
+    local function makeDiamond(pos, size, rot)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(0, size, 0, size)
+        f.Position = pos
+        f.BackgroundColor3 = color or States.TextGray
+        f.BorderSizePixel = 0
+        f.Rotation = rot or 45
+        f.Parent = holder
+        AddCorner(f, 1)
+        return f
+    end
+
+    makeDiamond(UDim2.new(0, 5, 0, 0), 8, 45)
+    makeDiamond(UDim2.new(0, 1, 0, 5), 8, 45)
+    makeDiamond(UDim2.new(0, 9, 0, 5), 8, 45)
+    makeDiamond(UDim2.new(0, 5, 0, 9), 8, 45)
+    return holder
+end
+
+-- [[ CRIAÇÃO DA INTERFACE PRINCIPAL ]]
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "Blossom_Style_Hub"
 ScreenGui.Parent = game.CoreGui
 ScreenGui.ResetOnSpawn = false
 
+local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Parent = ScreenGui
-MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BackgroundColor3 = States.BgMain
 MainFrame.BorderSizePixel = 0
-MainFrame.Position = UDim2.new(0.1, 0, 0.1, 0)
-MainFrame.Size = UDim2.new(0, 220, 0, 350)
+MainFrame.Position = UDim2.new(0.5, -420, 0.5, -265)
+MainFrame.Size = UDim2.new(0, 840, 0, 530)
 MainFrame.Active = true
-MainFrame.Draggable = true
+AddCorner(MainFrame, 12)
+AddStroke(MainFrame, States.BorderColor, 1.5)
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 10)
-Corner.Parent = MainFrame
+-- [[ SIDEBAR ]]
+local SideBar = Instance.new("Frame")
+SideBar.Name = "SideBar"
+SideBar.Parent = MainFrame
+SideBar.BackgroundColor3 = States.BgSidebar
+SideBar.Size = UDim2.new(0, 215, 1, 0)
+SideBar.BorderSizePixel = 0
+AddCorner(SideBar, 12)
 
-Title.Name = "Title"
-Title.Parent = MainFrame
-Title.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-Title.Size = UDim2.new(1, 0, 0, 40)
-Title.Font = Enum.Font.GothamBold
-Title.Text = "XENO ADMIN MENU V2"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.TextSize = 16
-Title.ZIndex = 2
+local SideSeparator = Instance.new("Frame")
+SideSeparator.Parent = SideBar
+SideSeparator.BackgroundColor3 = States.BorderColor
+SideSeparator.Position = UDim2.new(1, -1, 0, 0)
+SideSeparator.Size = UDim2.new(0, 1, 1, 0)
+SideSeparator.BorderSizePixel = 0
 
-local TitleCorner = Instance.new("UICorner")
-TitleCorner.CornerRadius = UDim.new(0, 10)
-TitleCorner.Parent = Title
+-- Logo Blossom
+local LogoFrame = Instance.new("Frame")
+LogoFrame.Parent = SideBar
+LogoFrame.BackgroundTransparency = 1
+LogoFrame.Position = UDim2.new(0, 16, 0, 18)
+LogoFrame.Size = UDim2.new(1, -32, 0, 38)
 
-Container.Name = "Container"
-Container.Parent = MainFrame
-Container.BackgroundTransparency = 1
-Container.Position = UDim2.new(0, 10, 0, 50)
-Container.Size = UDim2.new(0, 200, 0, 290)
-Container.CanvasSize = UDim2.new(0, 0, 2, 0)
-Container.ScrollBarThickness = 4
+local LogoIcon = Instance.new("Frame")
+LogoIcon.Parent = LogoFrame
+LogoIcon.Size = UDim2.new(0, 30, 0, 30)
+LogoIcon.Position = UDim2.new(0, 0, 0.5, -15)
+LogoIcon.BackgroundColor3 = States.Accent
+LogoIcon.BorderSizePixel = 0
+AddCorner(LogoIcon, 15)
 
-UIListLayout.Parent = Container
-UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-UIListLayout.Padding = UDim.new(0, 8)
+local LogoInner = Instance.new("Frame")
+LogoInner.Parent = LogoIcon
+LogoInner.Size = UDim2.new(0, 12, 0, 12)
+LogoInner.Position = UDim2.new(0.5, -6, 0.5, -6)
+LogoInner.BackgroundColor3 = States.BgSidebar
+LogoInner.BorderSizePixel = 0
+LogoInner.Rotation = 45
+AddCorner(LogoInner, 2)
 
--- [[ LÓGICA DO SKELETON ESP ]]
-local function CreateLine(p1, p2)
+local LogoText = Instance.new("TextLabel")
+LogoText.Parent = LogoFrame
+LogoText.BackgroundTransparency = 1
+LogoText.Position = UDim2.new(0, 40, 0, 0)
+LogoText.Size = UDim2.new(1, -40, 1, 0)
+LogoText.Text = "Blossom"
+LogoText.TextColor3 = States.TextWhite
+LogoText.Font = Enum.Font.GothamBold
+LogoText.TextSize = 20
+LogoText.TextXAlignment = Enum.TextXAlignment.Left
+
+local NavScroll = Instance.new("ScrollingFrame")
+NavScroll.Parent = SideBar
+NavScroll.BackgroundTransparency = 1
+NavScroll.Position = UDim2.new(0, 10, 0, 68)
+NavScroll.Size = UDim2.new(1, -20, 1, -78)
+NavScroll.BorderSizePixel = 0
+NavScroll.ScrollBarThickness = 0
+NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local NavLayout = Instance.new("UIListLayout")
+NavLayout.Parent = NavScroll
+NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
+NavLayout.Padding = UDim.new(0, 6)
+
+-- [[ ÁREA DE CONTEÚDO ]]
+local ContentFrame = Instance.new("Frame")
+ContentFrame.Name = "ContentFrame"
+ContentFrame.Parent = MainFrame
+ContentFrame.BackgroundTransparency = 1
+ContentFrame.Position = UDim2.new(0, 225, 0, 12)
+ContentFrame.Size = UDim2.new(1, -240, 1, -24)
+
+local Pages = {}
+
+local function CreateTwoColumnPage(pageName)
+    local page = Instance.new("Frame")
+    page.Name = pageName
+    page.Parent = ContentFrame
+    page.BackgroundTransparency = 1
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.Visible = false
+
+    local grid = Instance.new("Frame")
+    grid.Parent = page
+    grid.BackgroundTransparency = 1
+    grid.Size = UDim2.new(1, 0, 1, 0)
+
+    local colLeft = Instance.new("ScrollingFrame")
+    colLeft.Parent = grid
+    colLeft.BackgroundTransparency = 1
+    colLeft.Position = UDim2.new(0, 0, 0, 0)
+    colLeft.Size = UDim2.new(0.49, 0, 1, 0)
+    colLeft.BorderSizePixel = 0
+    colLeft.ScrollBarThickness = 0
+    colLeft.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    colLeft.CanvasSize = UDim2.new(0, 0, 0, 0)
+
+    local listLeft = Instance.new("UIListLayout")
+    listLeft.Parent = colLeft
+    listLeft.SortOrder = Enum.SortOrder.LayoutOrder
+    listLeft.Padding = UDim.new(0, 12)
+
+    local colRight = Instance.new("ScrollingFrame")
+    colRight.Parent = grid
+    colRight.BackgroundTransparency = 1
+    colRight.Position = UDim2.new(0.51, 0, 0, 0)
+    colRight.Size = UDim2.new(0.49, 0, 1, 0)
+    colRight.BorderSizePixel = 0
+    colRight.ScrollBarThickness = 0
+    colRight.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    colRight.CanvasSize = UDim2.new(0, 0, 0, 0)
+
+    local listRight = Instance.new("UIListLayout")
+    listRight.Parent = colRight
+    listRight.SortOrder = Enum.SortOrder.LayoutOrder
+    listRight.Padding = UDim.new(0, 12)
+
+    Pages[pageName] = page
+    return colLeft, colRight, listLeft, listRight
+end
+
+local LeftCol, RightCol, LeftLayout, RightLayout = CreateTwoColumnPage("ESP & Visuals")
+
+local function CreateGroupHeader(parent, title, order)
+    local header = Instance.new("Frame")
+    header.Parent = parent
+    header.BackgroundTransparency = 1
+    header.Size = UDim2.new(1, 0, 0, 24)
+    header.LayoutOrder = order
+
+    local icon = CreateCubeIcon(header, States.TextGray)
+    icon.Position = UDim2.new(0, 2, 0.5, -9)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = header
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 26, 0, 0)
+    lbl.Size = UDim2.new(1, -26, 1, 0)
+    lbl.Text = title
+    lbl.TextColor3 = States.TextGray
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+end
+
+local function CreateCard(parent, order, height)
+    local card = Instance.new("Frame")
+    card.Parent = parent
+    card.BackgroundColor3 = States.BgCard
+    card.BorderSizePixel = 0
+    card.Size = UDim2.new(1, 0, 0, height or 100)
+    card.LayoutOrder = order
+    AddCorner(card, 10)
+    AddStroke(card, States.BorderColor, 1)
+
+    local layout = Instance.new("UIListLayout")
+    layout.Parent = card
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 8)
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+    local pad = Instance.new("UIPadding")
+    pad.Parent = card
+    pad.PaddingTop = UDim.new(0, 12)
+    pad.PaddingBottom = UDim.new(0, 12)
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.PaddingRight = UDim.new(0, 12)
+
+    return card
+end
+
+local function CreateBlossomToggle(parent, labelText, stateKey, order, callback)
+    local row = Instance.new("Frame")
+    row.Parent = parent
+    row.BackgroundTransparency = 1
+    row.Size = UDim2.new(1, 0, 0, 28)
+    row.LayoutOrder = order
+
+    local label = Instance.new("TextLabel")
+    label.Parent = row
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, -50, 1, 0)
+    label.Text = labelText
+    label.TextColor3 = States[stateKey] and States.TextWhite or States.TextGray
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+
+    local pill = Instance.new("TextButton")
+    pill.Parent = row
+    pill.AnchorPoint = Vector2.new(1, 0.5)
+    pill.Position = UDim2.new(1, 0, 0.5, 0)
+    pill.Size = UDim2.new(0, 42, 0, 22)
+    pill.BackgroundColor3 = States[stateKey] and States.Accent or States.BgControl
+    pill.Text = ""
+    pill.AutoButtonColor = false
+    pill.BorderSizePixel = 0
+    AddCorner(pill, 12)
+    local pillStroke = AddStroke(pill, States[stateKey] and States.Accent or Color3.fromRGB(55, 55, 78), 1)
+
+    local knob = Instance.new("Frame")
+    knob.Parent = pill
+    knob.Size = UDim2.new(0, 16, 0, 16)
+    knob.Position = States[stateKey] and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+    knob.BackgroundColor3 = States[stateKey] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(130, 130, 155)
+    knob.BorderSizePixel = 0
+    AddCorner(knob, 10)
+
+    pill.MouseButton1Click:Connect(function()
+        States[stateKey] = not States[stateKey]
+        local on = States[stateKey]
+        label.TextColor3 = on and States.TextWhite or States.TextGray
+        pill.BackgroundColor3 = on and States.Accent or States.BgControl
+        pillStroke.Color = on and States.Accent or Color3.fromRGB(55, 55, 78)
+        knob.BackgroundColor3 = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(130, 130, 155)
+        TweenService:Create(knob, TweenInfo.new(0.15), {
+            Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        }):Play()
+        if callback then callback(on) end
+    end)
+
+    return row
+end
+
+local function CreateBlossomDropdown(parent, labelText, options, currentValue, order, callback)
+    local holder = Instance.new("Frame")
+    holder.Parent = parent
+    holder.BackgroundTransparency = 1
+    holder.Size = UDim2.new(1, 0, 0, 56)
+    holder.LayoutOrder = order
+
+    local topLabel = Instance.new("TextLabel")
+    topLabel.Parent = holder
+    topLabel.BackgroundTransparency = 1
+    topLabel.Size = UDim2.new(1, 0, 0, 22)
+    topLabel.Text = labelText
+    topLabel.TextColor3 = States.TextWhite
+    topLabel.Font = Enum.Font.GothamMedium
+    topLabel.TextSize = 13
+    topLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+    local box = Instance.new("TextButton")
+    box.Parent = holder
+    box.Position = UDim2.new(0, 0, 0, 26)
+    box.Size = UDim2.new(1, 0, 0, 30)
+    box.BackgroundColor3 = States.BgControl
+    box.Text = ""
+    box.AutoButtonColor = false
+    box.BorderSizePixel = 0
+    AddCorner(box, 6)
+    AddStroke(box, States.BorderColor, 1)
+
+    local valLabel = Instance.new("TextLabel")
+    valLabel.Parent = box
+    valLabel.BackgroundTransparency = 1
+    valLabel.Position = UDim2.new(0, 10, 0, 0)
+    valLabel.Size = UDim2.new(1, -40, 1, 0)
+    valLabel.Text = currentValue or options[1]
+    valLabel.TextColor3 = States.TextGray
+    valLabel.Font = Enum.Font.GothamMedium
+    valLabel.TextSize = 13
+    valLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+    local gridIcon = Instance.new("Frame")
+    gridIcon.Parent = box
+    gridIcon.AnchorPoint = Vector2.new(1, 0.5)
+    gridIcon.Position = UDim2.new(1, -10, 0.5, 0)
+    gridIcon.Size = UDim2.new(0, 12, 0, 12)
+    gridIcon.BackgroundTransparency = 1
+
+    for i = 1, 4 do
+        local cell = Instance.new("Frame")
+        cell.Parent = gridIcon
+        cell.Size = UDim2.new(0, 5, 0, 5)
+        cell.BackgroundColor3 = States.TextGray
+        cell.BorderSizePixel = 0
+        AddCorner(cell, 1)
+        cell.Position = UDim2.new((i % 2 == 1) and 0 or 0.55, 0, (i <= 2) and 0 or 0.55, 0)
+    end
+
+    local index = 1
+    for i, v in ipairs(options) do
+        if v == currentValue then index = i break end
+    end
+
+    box.MouseButton1Click:Connect(function()
+        index = (index % #options) + 1
+        valLabel.Text = options[index]
+        if callback then callback(options[index]) end
+    end)
+
+    return holder
+end
+
+-- [[ MONTANDO A PÁGINA ]]
+CreateBlossomDropdown(LeftCol, "UI Scale", {"Normal", "Compact", "Large"}, "Normal", 1)
+CreateBlossomDropdown(LeftCol, "ESP Color Preset", {"White", "Blossom Purple", "Green", "Red", "Cyan"}, "White", 2, function(val)
+    local map = {
+        ["White"] = Color3.fromRGB(255, 255, 255),
+        ["Blossom Purple"] = Color3.fromRGB(142, 82, 255),
+        ["Green"] = Color3.fromRGB(80, 255, 120),
+        ["Red"] = Color3.fromRGB(255, 80, 80),
+        ["Cyan"] = Color3.fromRGB(80, 230, 255)
+    }
+    States.ESPColor = map[val] or Color3.fromRGB(255, 255, 255)
+    RefreshAllESP()
+end)
+
+CreateGroupHeader(LeftCol, "ESP Core", 3)
+local chestCard = CreateCard(LeftCol, 4, 125)
+CreateBlossomToggle(chestCard, "Wallhack (Highlight)", "Wallhack", 1, RefreshAllESP)
+CreateBlossomToggle(chestCard, "Skeleton ESP", "Skeleton", 2, RefreshAllESP)
+CreateBlossomToggle(chestCard, "Player Info (HP / Dist)", "InfoESP", 3, RefreshAllESP)
+
+CreateGroupHeader(LeftCol, "Movement", 5)
+local mobCard = CreateCard(LeftCol, 6, 90)
+CreateBlossomDropdown(mobCard, "Select Mode", {"None", "Noclip", "Speed"}, "None", 1)
+CreateBlossomToggle(mobCard, "Noclip (Walk through walls)", "Noclip", 2)
+
+CreateGroupHeader(RightCol, "ESP Options", 1)
+local farmCard = CreateCard(RightCol, 2, 160)
+CreateBlossomToggle(farmCard, "Show Health in ESP", "ShowHealth", 1, RefreshAllESP)
+CreateBlossomToggle(farmCard, "Show Distance in ESP", "ShowDistance", 2, RefreshAllESP)
+CreateBlossomToggle(farmCard, "Wallhack Active", "Wallhack", 3, RefreshAllESP)
+CreateBlossomToggle(farmCard, "Skeleton Active", "Skeleton", 4, RefreshAllESP)
+
+CreateGroupHeader(RightCol, "Player Info", 3)
+local berryCard = CreateCard(RightCol, 4, 95)
+CreateBlossomDropdown(berryCard, "Target Filter", {"All Players", "Nearest Only"}, "All Players", 1)
+CreateBlossomDropdown(berryCard, "Refresh Rate", {"Realtime", "0.5s", "1.0s"}, "Realtime", 2)
+
+CreateGroupHeader(RightCol, "Quick Actions", 5)
+local islandCard = CreateCard(RightCol, 6, 85)
+CreateBlossomDropdown(islandCard, "Select Preset", {"Default ESP", "Stealth", "Full Visuals"}, "Default ESP", 1)
+CreateBlossomToggle(islandCard, "Master ESP Toggle", "Wallhack", 2)
+
+-- [[ SIDEBAR BUTTONS ]]
+local navItems = {
+    {Name = "Info And Status", Page = nil},
+    {Name = "ESP & Visuals", Page = "ESP & Visuals", Active = true},
+    {Name = "Player & Misc", Page = nil},
+    {Name = "Settings", Page = nil},
+}
+
+local function CreateSideButton(item, order)
+    local btn = Instance.new("TextButton")
+    btn.Parent = NavScroll
+    btn.Size = UDim2.new(1, 0, 0, 38)
+    btn.BackgroundColor3 = item.Active and States.AccentDim or Color3.fromRGB(13, 13, 18)
+    btn.BorderSizePixel = 0
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.LayoutOrder = order
+    AddCorner(btn, 8)
+    if item.Active then AddStroke(btn, States.Accent, 1, 0.4) end
+
+    local icon = CreateCubeIcon(btn, item.Active and States.TextWhite or States.TextGray)
+    icon.Position = UDim2.new(0, 10, 0.5, -9)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = btn
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 38, 0, 0)
+    lbl.Size = UDim2.new(1, -44, 1, 0)
+    lbl.Text = item.Name
+    lbl.TextColor3 = item.Active and States.TextWhite or States.TextGray
+    lbl.Font = item.Active and Enum.Font.GothamBold or Enum.Font.GothamMedium
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    btn.MouseButton1Click:Connect(function()
+        for _, p in pairs(Pages) do p.Visible = false end
+        if item.Page and Pages[item.Page] then
+            Pages[item.Page].Visible = true
+        elseif Pages["ESP & Visuals"] then
+            Pages["ESP & Visuals"].Visible = true
+        end
+    end)
+
+    return btn
+end
+
+for i, item in ipairs(navItems) do CreateSideButton(item, i) end
+
+local catLabel = Instance.new("TextLabel")
+catLabel.Parent = NavScroll
+catLabel.BackgroundTransparency = 1
+catLabel.Size = UDim2.new(1, 0, 0, 26)
+catLabel.Text = "Combat & Extra"
+catLabel.TextColor3 = States.TextGray
+catLabel.Font = Enum.Font.GothamMedium
+catLabel.TextSize = 11
+catLabel.TextXAlignment = Enum.TextXAlignment.Left
+catLabel.LayoutOrder = 10
+
+local extraItems = {"Distance Radar", "Box ESP", "About"}
+for i, name in ipairs(extraItems) do
+    local btn = Instance.new("TextButton")
+    btn.Parent = NavScroll
+    btn.Size = UDim2.new(1, 0, 0, 38)
+    btn.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
+    btn.BorderSizePixel = 0
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.LayoutOrder = 10 + i
+
+    local icon = CreateCubeIcon(btn, States.TextGray)
+    icon.Position = UDim2.new(0, 10, 0.5, -9)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = btn
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 38, 0, 0)
+    lbl.Size = UDim2.new(1, -44, 1, 0)
+    lbl.Text = name
+    lbl.TextColor3 = States.TextGray
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+end
+
+Pages["ESP & Visuals"].Visible = true
+
+-- [[ BOTÃO DE MINIMIZAR ]] 
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Name = "MinimizeBtn"
+MinimizeBtn.Parent = MainFrame
+MinimizeBtn.AnchorPoint = Vector2.new(1, 0)
+MinimizeBtn.Position = UDim2.new(1, -12, 0, 12)
+MinimizeBtn.Size = UDim2.new(0, 26, 0, 26)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+MinimizeBtn.Text = "–"
+MinimizeBtn.TextColor3 = States.TextGray
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.TextSize = 18
+MinimizeBtn.AutoButtonColor = false
+MinimizeBtn.BorderSizePixel = 0
+MinimizeBtn.ZIndex = 5
+AddCorner(MinimizeBtn, 6)
+AddStroke(MinimizeBtn, States.BorderColor, 1)
+
+MinimizeBtn.MouseEnter:Connect(function()
+    TweenService:Create(MinimizeBtn, TweenInfo.new(0.12), {
+        BackgroundColor3 = States.AccentDim,
+        TextColor3 = States.TextWhite
+    }):Play()
+end)
+MinimizeBtn.MouseLeave:Connect(function()
+    TweenService:Create(MinimizeBtn, TweenInfo.new(0.12), {
+        BackgroundColor3 = Color3.fromRGB(30, 30, 42),
+        TextColor3 = States.TextGray
+    }):Play()
+end)
+
+-- Botão flutuante de restaurar (oculto inicialmente)
+local RestoreBtn = Instance.new("TextButton")
+RestoreBtn.Name = "RestoreBtn"
+RestoreBtn.Parent = ScreenGui
+RestoreBtn.Size = UDim2.new(0, 48, 0, 48)
+RestoreBtn.Position = UDim2.new(0.5, -24, 0, 20)
+RestoreBtn.BackgroundColor3 = States.Accent
+RestoreBtn.Text = ""
+RestoreBtn.AutoButtonColor = false
+RestoreBtn.BorderSizePixel = 0
+RestoreBtn.Visible = false
+RestoreBtn.ZIndex = 50
+AddCorner(RestoreBtn, 24)
+AddStroke(RestoreBtn, Color3.fromRGB(190, 150, 255), 1.5)
+
+local RestoreIcon = Instance.new("TextLabel")
+RestoreIcon.Parent = RestoreBtn
+RestoreIcon.BackgroundTransparency = 1
+RestoreIcon.Size = UDim2.new(1, 0, 1, 0)
+RestoreIcon.Text = "B"
+RestoreIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
+RestoreIcon.Font = Enum.Font.GothamBold
+RestoreIcon.TextSize = 22
+RestoreIcon.ZIndex = 51
+
+-- Arrastar botão de restaurar
+local rDragging, rDragInput, rDragStart, rStartPos
+RestoreBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        rDragging = true
+        rDragStart = input.Position
+        rStartPos = RestoreBtn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                rDragging = false
+            end
+        end)
+    end
+end)
+RestoreBtn.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        rDragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if rDragging and input == rDragInput then
+        local delta = input.Position - rDragStart
+        RestoreBtn.Position = UDim2.new(
+            rStartPos.X.Scale, rStartPos.X.Offset + delta.X,
+            rStartPos.Y.Scale, rStartPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+local isMinimized = false
+local function SetMinimized(state)
+    isMinimized = state
+    MainFrame.Visible = not state
+    RestoreBtn.Visible = state
+end
+
+MinimizeBtn.MouseButton1Click:Connect(function()
+    SetMinimized(true)
+end)
+
+RestoreBtn.MouseButton1Click:Connect(function()
+    SetMinimized(false)
+end)
+
+-- [[ ARRASTAR JANELA PRINCIPAL ]] 
+local dragging, dragInput, dragStart, startPos
+LogoFrame.Active = true
+LogoText.Active = true
+
+LogoFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+LogoFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- [[ LÓGICA DE ESP ]] 
+local function CreateLine(p1, p2, char)
     local line = Instance.new("LineHandleAdornment")
     line.Name = "SkeletonLine"
-    line.Length = (p1 - p2).Magnitude
+    line.Length = (p1.Position - p2.Position).Magnitude
     line.Thickness = 2
     line.Color3 = States.ESPColor
     line.ZIndex = 10
-    line.Adornee = p1.Parent
+    line.Adornee = char
     line.CFrame = CFrame.new(p1.Position, p2.Position)
-    line.Parent = p1.Parent
+    line.Parent = char
     return line
 end
 
-local function UpdateSkeleton(char)
-    if not States.Skeleton then return end
-    
-    -- Definição das conexões do esqueleto (R6 e R15)
-    local joints = {
-        {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-        {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
-        {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
-        {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
-        {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"}
-    }
+local function UpdateESP(player)
+    if player == LocalPlayer then return end
 
-    for _, joint in ipairs(joints) do
-        local p1 = char:FindFirstChild(joint[1])
-        local p2 = char:FindFirstChild(joint[2])
-        if p1 and p2 then
-            CreateLine(p1, p2)
-        end
-    end
-end
-
--- [[ LÓGICA DO WALLHACK ]]
-local function ClearESP(char)
-    for _, obj in ipairs(char:GetChildren()) do
-        if obj.Name == "ESP_Highlight" or obj.Name == "SkeletonLine" then
-            obj:Destroy()
-        end
-    end
-end
-
-local function ApplyESP(player)
-    if player == game.Players.LocalPlayer then return end
-    
     local function onChar(char)
-        task.wait(0.5)
-        
-        -- Wallhack
+        task.wait(0.2)
+        if not char or not char.Parent then return end
+
         if States.Wallhack then
+            local oldH = char:FindFirstChild("ESP_Highlight")
+            if oldH then oldH:Destroy() end
             local h = Instance.new("Highlight")
             h.Name = "ESP_Highlight"
             h.FillColor = States.ESPColor
-            h.FillTransparency = States.Transparency
+            h.FillTransparency = 0.5
             h.OutlineColor = States.ESPColor
             h.Parent = char
         end
-        
-        -- Skeleton
+
         if States.Skeleton then
-            UpdateSkeleton(char)
+            local joints = {
+                {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+                {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
+                {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
+                {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
+                {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
+            }
+            for _, joint in ipairs(joints) do
+                local p1 = char:FindFirstChild(joint[1])
+                local p2 = char:FindFirstChild(joint[2])
+                if p1 and p2 then CreateLine(p1, p2, char) end
+            end
+        end
+
+        if States.InfoESP then
+            local oldInfo = char:FindFirstChild("InfoESP")
+            if oldInfo then oldInfo:Destroy() end
+
+            local head = char:FindFirstChild("Head")
+            if not head then return end
+
+            local billboard = Instance.new("BillboardGui")
+            billboard.Name = "InfoESP"
+            billboard.Size = UDim2.new(0, 120, 0, 50)
+            billboard.AlwaysOnTop = true
+            billboard.Adornee = head
+            billboard.Parent = char
+
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.new(1, 0, 1, 0)
+            label.BackgroundTransparency = 1
+            label.TextColor3 = States.ESPColor
+            label.Font = Enum.Font.GothamBold
+            label.TextSize = 12
+            label.TextStrokeTransparency = 0.5
+            label.Parent = billboard
+
+            local conn
+            conn = RunService.RenderStepped:Connect(function()
+                if not char or not char.Parent or not billboard.Parent then
+                    if conn then conn:Disconnect() end
+                    return
+                end
+                local root = char:FindFirstChild("HumanoidRootPart")
+                local hum = char:FindFirstChild("Humanoid")
+                local myChar = LocalPlayer.Character
+                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                if root and hum and myRoot then
+                    local dist = math.floor((myRoot.Position - root.Position).Magnitude)
+                    local hp = math.floor(hum.Health)
+                    local text = player.Name
+                    if States.ShowHealth then
+                        text = text .. string.format("\nHP: %d", hp)
+                    end
+                    if States.ShowDistance then
+                        text = text .. string.format(" | Dist: %d", dist)
+                    end
+                    label.Text = text
+                else
+                    billboard:Destroy()
+                    if conn then conn:Disconnect() end
+                end
+            end)
         end
     end
 
@@ -126,58 +755,28 @@ local function ApplyESP(player)
     player.CharacterAdded:Connect(onChar)
 end
 
--- [[ SISTEMA DE BOTÕES ]]
-local function CreateToggle(name, stateKey)
-    local ToggleBtn = Instance.new("TextButton")
-    local StatusLabel = Instance.new("TextLabel")
-
-    ToggleBtn.Parent = Container
-    ToggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-    ToggleBtn.Size = UDim2.new(1, 0, 0, 35)
-    ToggleBtn.Font = Enum.Font.Gotham
-    ToggleBtn.Text = name
-    ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    ToggleBtn.TextSize = 14
-
-    local BtnCorner = Instance.new("UICorner")
-    BtnCorner.CornerRadius = UDim.new(0, 6)
-    BtnCorner.Parent = ToggleBtn
-
-    StatusLabel.Parent = ToggleBtn
-    StatusLabel.Position = UDim2.new(0.7, 0, 0, 0)
-    StatusLabel.Size = UDim2.new(0.3, 0, 1, 0)
-    StatusLabel.BackgroundTransparency = 1
-    StatusLabel.Text = "OFF"
-    StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-    StatusLabel.Font = Enum.Font.GothamBold
-    StatusLabel.TextSize = 12
-
-    ToggleBtn.MouseButton1Click:Connect(function()
-        States[stateKey] = not States[stateKey]
-        
-        if States[stateKey] then
-            StatusLabel.Text = "ON"
-            StatusLabel.TextColor3 = Color3.fromRGB(80, 255, 80)
-            ToggleBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-        else
-            StatusLabel.Text = "OFF"
-            StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-            ToggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-        end
-        
-        -- Atualiza todos os jogadores instantaneamente
-        for _, p in ipairs(game.Players:GetPlayers()) do
-            if p.Character then
-                ClearESP(p.Character)
-                if States.Wallhack then ApplyESP(p) end
-                if States.Skeleton then UpdateSkeleton(p.Character) end
+function RefreshAllESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            for _, obj in ipairs(p.Character:GetChildren()) do
+                if obj.Name == "ESP_Highlight" or obj.Name == "SkeletonLine" or obj.Name == "InfoESP" then
+                    obj:Destroy()
+                end
             end
+            UpdateESP(p)
         end
-    end)
+    end
 end
 
-CreateToggle("Wallhack (ESP)", "Wallhack")
-CreateToggle("Skeleton ESP", "Skeleton")
+for _, p in ipairs(Players:GetPlayers()) do UpdateESP(p) end
+Players.PlayerAdded:Connect(UpdateESP)
 
-for _, p in ipairs(game.Players:GetPlayers()) do ApplyESP(p) end
-game.Players.PlayerAdded:Connect(ApplyESP)
+RunService.Stepped:Connect(function()
+    if States.Noclip and LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
