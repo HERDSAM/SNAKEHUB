@@ -5,7 +5,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
--- [[ REMOVER UI ANTIGA (SE HOUVER) ]]
+-- [[ REMOVER UI ANTIGA ]]
 pcall(function()
     local old = game.CoreGui:FindFirstChild("Blossom_Style_Hub")
     if old then old:Destroy() end
@@ -19,7 +19,7 @@ local States = {
     Noclip = false,
     ShowHealth = true,
     ShowDistance = true,
-    ESPColor = Color3.fromRGB(255, 255, 255),
+    ESPColor = Color3.fromRGB(142, 82, 255),
     AccentColor = Color3.fromRGB(142, 82, 255),
     
     BgMain = Color3.fromRGB(12, 12, 17),
@@ -76,7 +76,7 @@ local function CreateCubeIcon(parent, color)
     return holder
 end
 
--- [[ CRIAÇÃO DA INTERFACE PRINCIPAL ]]
+-- [[ INTERFACE ]]
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "Blossom_Style_Hub"
 ScreenGui.Parent = game.CoreGui
@@ -93,7 +93,6 @@ MainFrame.Active = true
 AddCorner(MainFrame, 12)
 AddStroke(MainFrame, States.BorderColor, 1.5)
 
--- [[ SIDEBAR ]]
 local SideBar = Instance.new("Frame")
 SideBar.Name = "SideBar"
 SideBar.Parent = MainFrame
@@ -102,14 +101,6 @@ SideBar.Size = UDim2.new(0, 215, 1, 0)
 SideBar.BorderSizePixel = 0
 AddCorner(SideBar, 12)
 
-local SideSeparator = Instance.new("Frame")
-SideSeparator.Parent = SideBar
-SideSeparator.BackgroundColor3 = States.BorderColor
-SideSeparator.Position = UDim2.new(1, -1, 0, 0)
-SideSeparator.Size = UDim2.new(0, 1, 1, 0)
-SideSeparator.BorderSizePixel = 0
-
--- Logo Blossom
 local LogoFrame = Instance.new("Frame")
 LogoFrame.Parent = SideBar
 LogoFrame.BackgroundTransparency = 1
@@ -123,15 +114,6 @@ LogoIcon.Position = UDim2.new(0, 0, 0.5, -15)
 LogoIcon.BackgroundColor3 = States.Accent
 LogoIcon.BorderSizePixel = 0
 AddCorner(LogoIcon, 15)
-
-local LogoInner = Instance.new("Frame")
-LogoInner.Parent = LogoIcon
-LogoInner.Size = UDim2.new(0, 12, 0, 12)
-LogoInner.Position = UDim2.new(0.5, -6, 0.5, -6)
-LogoInner.BackgroundColor3 = States.BgSidebar
-LogoInner.BorderSizePixel = 0
-LogoInner.Rotation = 45
-AddCorner(LogoInner, 2)
 
 local LogoText = Instance.new("TextLabel")
 LogoText.Parent = LogoFrame
@@ -151,7 +133,6 @@ NavScroll.Position = UDim2.new(0, 10, 0, 68)
 NavScroll.Size = UDim2.new(1, -20, 1, -78)
 NavScroll.BorderSizePixel = 0
 NavScroll.ScrollBarThickness = 0
-NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 
 local NavLayout = Instance.new("UIListLayout")
@@ -159,7 +140,6 @@ NavLayout.Parent = NavScroll
 NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
 NavLayout.Padding = UDim.new(0, 6)
 
--- [[ ÁREA DE CONTEÚDO ]]
 local ContentFrame = Instance.new("Frame")
 ContentFrame.Name = "ContentFrame"
 ContentFrame.Parent = MainFrame
@@ -185,12 +165,10 @@ local function CreateTwoColumnPage(pageName)
     local colLeft = Instance.new("ScrollingFrame")
     colLeft.Parent = grid
     colLeft.BackgroundTransparency = 1
-    colLeft.Position = UDim2.new(0, 0, 0, 0)
-    colLeft.Size = UDim2.new(0.49, 0, 1, 0)
+    colLeft.Size = UDim2.new(0.4, 0, 1, 0)
     colLeft.BorderSizePixel = 0
     colLeft.ScrollBarThickness = 0
     colLeft.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    colLeft.CanvasSize = UDim2.new(0, 0, 0, 0)
 
     local listLeft = Instance.new("UIListLayout")
     listLeft.Parent = colLeft
@@ -205,7 +183,6 @@ local function CreateTwoColumnPage(pageName)
     colRight.BorderSizePixel = 0
     colRight.ScrollBarThickness = 0
     colRight.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    colRight.CanvasSize = UDim2.new(0, 0, 0, 0)
 
     local listRight = Instance.new("UIListLayout")
     listRight.Parent = colRight
@@ -433,8 +410,8 @@ local function CreateBlossomColorInput(parent, labelText, order, callback)
 
     return holder
 end
+
 -- [[ MONTANDO A PÁGINA ]]
-CreateBlossomDropdown(LeftCol, "UI Scale", {"Normal", "Compact", "Large"}, "Normal", 1)
 CreateBlossomDropdown(LeftCol, "UI Scale", {"Normal", "Compact", "Large"}, "Normal", 1)
 CreateBlossomColorInput(LeftCol, "Custom ESP Color (R,G,B)", 2, function(color)
     States.ESPColor = color
@@ -451,7 +428,6 @@ CreateGroupHeader(LeftCol, "Movement", 5)
 local mobCard = CreateCard(LeftCol, 6, 90)
 CreateBlossomDropdown(mobCard, "Select Mode", {"None", "Noclip", "Speed"}, "None", 1, function(val)
     States.Noclip = (val == "Noclip")
-    -- Speed logic would go here
 end)
 CreateBlossomToggle(mobCard, "Noclip (Walk through walls)", "Noclip", 2)
 
@@ -459,7 +435,6 @@ CreateGroupHeader(RightCol, "ESP Options", 1)
 local farmCard = CreateCard(RightCol, 2, 160)
 CreateBlossomToggle(farmCard, "Show Health in ESP", "ShowHealth", 1, RefreshAllESP)
 CreateBlossomToggle(farmCard, "Show Distance in ESP", "ShowDistance", 2, RefreshAllESP)
--- Toggles redundantes removidos para limpar a interface
 
 CreateGroupHeader(RightCol, "Player Info", 3)
 local berryCard = CreateCard(RightCol, 4, 95)
@@ -589,7 +564,6 @@ MinimizeBtn.MouseLeave:Connect(function()
     }):Play()
 end)
 
--- Botão flutuante de restaurar (oculto inicialmente)
 local RestoreBtn = Instance.new("TextButton")
 RestoreBtn.Name = "RestoreBtn"
 RestoreBtn.Parent = ScreenGui
@@ -614,7 +588,6 @@ RestoreIcon.Font = Enum.Font.GothamBold
 RestoreIcon.TextSize = 22
 RestoreIcon.ZIndex = 51
 
--- Arrastar botão de restaurar
 local rDragging, rDragInput, rDragStart, rStartPos
 RestoreBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -658,7 +631,6 @@ RestoreBtn.MouseButton1Click:Connect(function()
     SetMinimized(false)
 end)
 
--- [[ ARRASTAR JANELA PRINCIPAL ]] 
 local dragging, dragInput, dragStart, startPos
 LogoFrame.Active = true
 LogoText.Active = true
@@ -692,16 +664,14 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
--- [[ LÓGICA DE ESP ]] 
+-- [[ LÓGICA DE ESP OTIMIZADA ]] 
 local function CreateLine(p1, p2, char)
     local line = Instance.new("LineHandleAdornment")
     line.Name = "SkeletonLine"
-    line.Length = (p1.Position - p2.Position).Magnitude
     line.Thickness = 2
     line.Color3 = States.ESPColor
     line.ZIndex = 10
     line.Adornee = char
-    line.CFrame = CFrame.new(p1.Position, p2.Position)
     line.Parent = char
     return line
 end
@@ -713,82 +683,75 @@ local function UpdateESP(player)
         task.wait(0.2)
         if not char or not char.Parent then return end
 
-        if States.Wallhack then
-            local oldH = char:FindFirstChild("ESP_Highlight")
-            if oldH then oldH:Destroy() end
-            local h = Instance.new("Highlight")
-            h.Name = "ESP_Highlight"
-            h.FillColor = States.ESPColor
-            h.FillTransparency = 0.5
-            h.OutlineColor = States.ESPColor
-            h.Parent = char
-        end
+        local h = Instance.new("Highlight")
+        h.Name = "ESP_Highlight"
+        h.FillTransparency = 0.5
+        h.Enabled = States.Wallhack
+        h.Parent = char
 
-        if States.Skeleton then
-            local joints = {
-                {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-                {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
-                {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
-                {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
-                {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
-            }
-            for _, joint in ipairs(joints) do
-                local p1 = char:FindFirstChild(joint[1])
-                local p2 = char:FindFirstChild(joint[2])
-                if p1 and p2 then CreateLine(p1, p2, char) end
+        local skeletonLines = {}
+        local joints = {
+            {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+            {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
+            {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
+            {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
+            {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
+        }
+        for _, joint in ipairs(joints) do
+            local p1 = char:FindFirstChild(joint[1])
+            local p2 = char:FindFirstChild(joint[2])
+            if p1 and p2 then
+                local line = CreateLine(p1, p2, char)
+                line.Visible = States.Skeleton
+                table.insert(skeletonLines, {line = line, p1 = p1, p2 = p2})
             end
         end
 
-        if States.InfoESP then
-            local oldInfo = char:FindFirstChild("InfoESP")
-            if oldInfo then oldInfo:Destroy() end
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "InfoESP"
+        billboard.Size = UDim2.new(0, 120, 0, 50)
+        billboard.AlwaysOnTop = true
+        billboard.Adornee = char:FindFirstChild("Head")
+        billboard.Enabled = States.InfoESP
+        billboard.Parent = char
 
-            local head = char:FindFirstChild("Head")
-            if not head then return end
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, 0, 1, 0)
+        label.BackgroundTransparency = 1
+        label.TextColor3 = States.ESPColor
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 12
+        label.TextStrokeTransparency = 0.5
+        label.Parent = billboard
 
-            local billboard = Instance.new("BillboardGui")
-            billboard.Name = "InfoESP"
-            billboard.Size = UDim2.new(0, 120, 0, 50)
-            billboard.AlwaysOnTop = true
-            billboard.Adornee = head
-            billboard.Parent = char
+        RunService.RenderStepped:Connect(function()
+            if not char or not char.Parent then return end
+            
+            h.FillColor = States.ESPColor
+            h.OutlineColor = States.ESPColor
+            
+            for _, data in ipairs(skeletonLines) do
+                data.line.Visible = States.Skeleton
+                data.line.Color3 = States.ESPColor
+                data.line.Length = (data.p1.Position - data.p2.Position).Magnitude
+                data.line.CFrame = CFrame.new(data.p1.Position, data.p2.Position)
+            end
 
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(1, 0, 1, 0)
-            label.BackgroundTransparency = 1
-            label.TextColor3 = States.ESPColor
-            label.Font = Enum.Font.GothamBold
-            label.TextSize = 12
-            label.TextStrokeTransparency = 0.5
-            label.Parent = billboard
-
-            local conn
-            conn = RunService.RenderStepped:Connect(function()
-                if not char or not char.Parent or not billboard.Parent then
-                    if conn then conn:Disconnect() end
-                    return
-                end
+            if States.InfoESP then
                 local root = char:FindFirstChild("HumanoidRootPart")
                 local hum = char:FindFirstChild("Humanoid")
-                local myChar = LocalPlayer.Character
-                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if root and hum and myRoot then
                     local dist = math.floor((myRoot.Position - root.Position).Magnitude)
                     local hp = math.floor(hum.Health)
                     local text = player.Name
-                    if States.ShowHealth then
-                        text = text .. string.format("\nHP: %d", hp)
-                    end
-                    if States.ShowDistance then
-                        text = text .. string.format(" | Dist: %d", dist)
-                    end
+                    if States.ShowHealth then text = text .. string.format("\nHP: %d", hp) end
+                    if States.ShowDistance then text = text .. string.format(" | Dist: %d", dist) end
                     label.Text = text
-                else
-                    billboard:Destroy()
-                    if conn then conn:Disconnect() end
+                    label.TextColor3 = States.ESPColor
                 end
-            end)
-        end
+            end
+        end)
     end
 
     if player.Character then onChar(player.Character) end
@@ -796,16 +759,7 @@ local function UpdateESP(player)
 end
 
 function RefreshAllESP()
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character then
-            for _, obj in ipairs(p.Character:GetChildren()) do
-                if obj.Name == "ESP_Highlight" or obj.Name == "SkeletonLine" or obj.Name == "InfoESP" then
-                    obj:Destroy()
-                end
-            end
-            UpdateESP(p)
-        end
-    end
+    -- Agora apenas altera estados, a RenderStepped cuida do visual
 end
 
 for _, p in ipairs(Players:GetPlayers()) do UpdateESP(p) end
