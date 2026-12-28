@@ -19,6 +19,9 @@ local States = {
     Noclip = false,
     SpeedHack = false,
     SpeedValue = 32,
+    Aimbot = false,
+    SilentAim = false,
+    AimPart = "Head",
     ShowHealth = true,
     ShowDistance = true,
     TargetNearestOnly = false,
@@ -214,6 +217,7 @@ local function CreateTwoColumnPage(pageName)
 end
 
 local LeftCol, RightCol, LeftLayout, RightLayout = CreateTwoColumnPage("ESP & Visuals")
+local CombatLeft, CombatRight, CombatLeftLayout, CombatRightLayout = CreateTwoColumnPage("Combat")
 
 local function CreateGroupHeader(parent, title, order)
     local header = Instance.new("Frame")
@@ -481,11 +485,23 @@ CreateBlossomToggle(quickCard, "Enable All ESP", "MasterESP", 1, function(on)
     SetState("Skeleton", on)
     SetState("InfoESP", on)
 end)
+-- [[ COMBAT PAGE SETUP ]]
+CreateGroupHeader(CombatLeft, "Aimbot Settings", 1)
+local aimCard = CreateCard(CombatLeft, 2)
+CreateBlossomToggle(aimCard, "Enable Aimbot", "Aimbot", 1)
+CreateBlossomToggle(aimCard, "Enable Silent Aim", "SilentAim", 2)
+CreateBlossomDropdown(aimCard, "Target Part", {"Head", "HumanoidRootPart"}, "Head", 3, function(val)
+    States.AimPart = val
+end)
 
--- [[ SIDEBAR ]]
+CreateGroupHeader(CombatRight, "Combat Extras", 1)
+local combatExtraCard = CreateCard(CombatRight, 2)
+CreateBlossomToggle(combatExtraCard, "No Recoil", "NoRecoil", 1)
+CreateBlossomToggle(combatExtraCard, "Anti-AFK", "AntiAFK", 2)
 local navItems = {
     {Name = "Info And Status", Page = nil},
     {Name = "ESP & Visuals", Page = "ESP & Visuals", Active = true},
+    {Name = "Combat", Page = "Combat"},
     {Name = "Player & Misc", Page = nil},
     {Name = "Settings", Page = nil},
 }
@@ -860,7 +876,58 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+-- [[ AIMBOT & SILENT AIM ]]
+local function GetClosestPlayer()
+    local closest = nil
+    local shortestDist = math.huge
+    local mousePos = UserInputService:GetMouseLocation()
+    
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        
+        if root and hum and hum.Health > 0 then
+            local screenPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(root.Position)
+            if onScreen then
+                local dist = (Vector2.new(mousePos.X, mousePos.Y) - Vector2.new(screenPos.X, screenPos.Y)).Magnitude
+                if dist < shortestDist then
+                    shortestDist = dist
+                    closest = player
+                end
+            end
+        end
+    end
+    return closest
+end
 
+RunService.RenderStepped:Connect(function()
+    if States.Aimbot and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local target = GetClosestPlayer()
+        if target and target.Character then
+            local part = target.Character:FindFirstChild(States.AimPart) or target.Character:FindFirstChild("HumanoidRootPart")
+            if part then
+                local cam = workspace.CurrentCamera
+                cam.CFrame = CFrame.new(cam.CFrame.Position, part.Position)
+            end
+        end
+    end
+end)
+
+-- Silent Aim (Simulação via redirecionamento de CFrame rápido)
+local oldIndex = hookmetamethod(game, "__index", function(self, key)
+    if States.SilentAim and self == workspace.CurrentCamera and key == "CFrame" then
+        local target = GetClosestPlayer()
+        if target and target.Character then
+            local part = target.Character:FindFirstChild(States.AimPart) or target.Character:FindFirstChild("HumanoidRootPart")
+            if part then
+                return CFrame.new(workspace.CurrentCamera.CFrame.Position, part.Position)
+            end
+        end
+    end
+    return oldIndex(self, key)
+end)
 -- [[ NOCLIP (com restauração correta) ]]
 local NoclipOriginal = {}
 
