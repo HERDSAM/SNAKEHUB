@@ -783,11 +783,18 @@ end
 
 local function HookPlayer(player)
     if player == LocalPlayer then return end
-    if player.Character then SetupESP(player, player.Character) end
-    player.CharacterAdded:Connect(function(char)
-        task.wait(0.3)
-        if char.Parent then SetupESP(player, char) end
-    end)
+    
+    local function onCharAdded(char)
+        task.wait(0.5) -- Espera o personagem carregar completamente no Workspace
+        if char and char.Parent then 
+            SetupESP(player, char) 
+        end
+    end
+
+    if player.Character then 
+        task.spawn(onCharAdded, player.Character) 
+    end
+    player.CharacterAdded:Connect(onCharAdded)
 end
 
 for _, p in ipairs(Players:GetPlayers()) do HookPlayer(p) end
