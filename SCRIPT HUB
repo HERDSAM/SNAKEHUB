@@ -965,9 +965,9 @@ RunService.RenderStepped:Connect(function()
 
         -- Box 2D baseada em Head (topo) até pés (HRP - 3 studs), alinhada à câmera
         local hipHeight = hum.HipHeight
-        local footY = rootPart.Position.Y - 3.0
+        local hipHeight = hum.HipHeight
+        local footY = rootPart.Position.Y - (hipHeight + 2)
         local topY = head.Position.Y + 0.2
-        if topY - footY < 4.5 then topY = footY + 5.5 end
 
         local centerX, centerZ = rootPart.Position.X, rootPart.Position.Z
         local halfW = 2.1
