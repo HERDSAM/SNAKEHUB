@@ -17,6 +17,7 @@ local States = {
     Skeleton = false,
     InfoESP = false,
     Noclip = false,
+    SpeedHack = false,
     SpeedValue = 32,
     Aimbot = false,
     SilentAim = false,
@@ -150,6 +151,7 @@ NavScroll.Size = UDim2.new(1, -20, 1, -78)
 NavScroll.BorderSizePixel = 0
 NavScroll.ScrollBarThickness = 0
 NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 
 local NavLayout = Instance.new("UIListLayout")
 NavLayout.Parent = NavScroll
@@ -441,6 +443,9 @@ local function CreateBlossomColorInput(parent, labelText, order, callback)
     return holder
 end
 
+-- =====================================================================
+-- MONTAGEM DAS PÁGINAS
+-- =====================================================================
 CreateGroupHeader(LeftCol, "ESP Core", 1)
 local espCard = CreateCard(LeftCol, 2)
 CreateBlossomToggle(espCard, "Wallhack (Highlight)", "Wallhack", 1)
@@ -487,6 +492,9 @@ local combatExtraCard = CreateCard(CombatRight, 2)
 CreateBlossomToggle(combatExtraCard, "No Recoil", "NoRecoil", 1)
 CreateBlossomToggle(combatExtraCard, "Anti-AFK", "AntiAFK", 2)
 
+-- =====================================================================
+-- NAVEGAÇÃO LATERAL
+-- =====================================================================
 local navItems = {
     {Name = "Info And Status", Page = nil},
     {Name = "ESP & Visuals", Page = "ESP & Visuals", Active = true},
@@ -574,6 +582,9 @@ end
 
 Pages["ESP & Visuals"].Visible = true
 
+-- =====================================================================
+-- MINIMIZAR / RESTAURAR (corrigido: sem drag no RestoreBtn)
+-- =====================================================================
 local MinimizeBtn = Instance.new("TextButton")
 MinimizeBtn.Name = "MinimizeBtn"
 MinimizeBtn.Parent = MainFrame
@@ -629,38 +640,9 @@ RestoreIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
 RestoreIcon.Font = Enum.Font.GothamBold
 RestoreIcon.TextSize = 22
 RestoreIcon.ZIndex = 1001
+RestoreIcon.Active = false
 
-local rDragging, rDragInput, rDragStart, rStartPos
-RestoreBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        rDragging = true
-        rDragStart = input.Position
-        rStartPos = RestoreBtn.Position
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                rDragging = false
-            end
-        end)
-    end
-end)
-RestoreBtn.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        rDragInput = input
-    end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if rDragging and input == rDragInput then
-        local delta = input.Position - rDragStart
-        RestoreBtn.Position = UDim2.new(
-            rStartPos.X.Scale, rStartPos.X.Offset + delta.X,
-            rStartPos.Y.Scale, rStartPos.Y.Offset + delta.Y
-        )
-    end
-end)
-
-local isMinimized = false
 local function SetMinimized(state)
-    isMinimized = state
     MainFrame.Visible = not state
     RestoreBtn.Visible = state
 end
@@ -673,6 +655,16 @@ RestoreBtn.MouseButton1Click:Connect(function()
     SetMinimized(false)
 end)
 
+-- Atalho Insert como backup
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.Insert then
+        SetMinimized(MainFrame.Visible)
+    end
+end)
+
+-- =====================================================================
+-- DRAG DO HUB (pela logo)
+-- =====================================================================
 local dragging, dragInput, dragStart, startPos
 LogoFrame.Active = true
 LogoText.Active = true
@@ -706,29 +698,34 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
+-- =====================================================================
+-- ESP SYSTEM (CORRIGIDO)
+-- =====================================================================
 local ESPData = {}
-local JOINTS = {
+
+local R15_JOINTS = {
     {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
     {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
     {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
     {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
     {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
 }
+local R6_JOINTS = {
+    {"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"},
+    {"Torso", "Left Leg"}, {"Torso", "Right Leg"}
+}
 
-local function SetupESP(player, char)
-    if player == LocalPlayer then return end
-    if not char or not char.Parent then return end
-    if ESPData[player] then ESPData[player] = nil end
+local function GetJointsFor(char)
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.RigType == Enum.HumanoidRigType.R15 then
+        return R15_JOINTS
+    end
+    return R6_JOINTS
+end
 
-    local h = Instance.new("Highlight")
-    h.Name = "ESP_Highlight"
-    h.FillTransparency = 0.5
-    h.OutlineTransparency = 0
-    h.Enabled = false
-    h.Parent = char
-
-    local skeletonLines = {}
-    for _, joint in ipairs(JOINTS) do
+local function BuildSkeleton(char)
+    local lines = {}
+    for _, joint in ipairs(GetJointsFor(char)) do
         local p1 = char:FindFirstChild(joint[1])
         local p2 = char:FindFirstChild(joint[2])
         if p1 and p2 then
@@ -739,15 +736,74 @@ local function SetupESP(player, char)
             line.Adornee = char
             line.Parent = char
             line.Visible = false
-            table.insert(skeletonLines, { line = line, p1 = p1, p2 = p2 })
+            table.insert(lines, { line = line, p1 = p1, p2 = p2 })
         end
     end
+    return lines
+end
+
+local function RemoveESP(player)
+    local data = ESPData[player]
+    if not data then return end
+    if data.highlight and data.highlight.Parent then data.highlight:Destroy() end
+    for _, l in ipairs(data.skeletonLines or {}) do
+        if l.line and l.line.Parent then l.line:Destroy() end
+    end
+    if data.billboard and data.billboard.Parent then data.billboard:Destroy() end
+    ESPData[player] = nil
+end
+
+local function WaitForCharacter(char, timeout)
+    timeout = timeout or 15
+    local t = 0
+    while t < timeout do
+        if not char or not char:IsDescendantOf(workspace) then return false end
+        if char:FindFirstChildOfClass("Humanoid")
+           and char:FindFirstChild("HumanoidRootPart")
+           and char:FindFirstChild("Head") then
+            return true
+        end
+        task.wait(0.1)
+        t = t + 0.1
+    end
+    return char and char:IsDescendantOf(workspace)
+end
+
+local function SetupESP(player, char)
+    if player == LocalPlayer then return end
+    if not char or not char:IsDescendantOf(workspace) then return end
+
+    RemoveESP(player)
+
+    local h = Instance.new("Highlight")
+    h.Name = "ESP_Highlight"
+    h.FillTransparency = 0.5
+    h.OutlineTransparency = 0
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Enabled = false
+    h.Parent = char
+
+    local data = {
+        char = char,
+        highlight = h,
+        skeletonLines = {},
+        billboard = nil,
+        label = nil,
+    }
+    ESPData[player] = data
+
+    local ok = WaitForCharacter(char, 15)
+    if not ok or not char:IsDescendantOf(workspace) then return end
+    if ESPData[player] ~= data then return end -- foi substituído por outro SetupESP
+
+    data.skeletonLines = BuildSkeleton(char)
 
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "InfoESP"
-    billboard.Size = UDim2.new(0, 140, 0, 50)
+    billboard.Size = UDim2.new(0, 160, 0, 60)
     billboard.AlwaysOnTop = true
-    billboard.Adornee = char:FindFirstChild("Head")
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.Adornee = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
     billboard.Enabled = false
     billboard.Parent = char
 
@@ -758,43 +814,24 @@ local function SetupESP(player, char)
     label.Font = Enum.Font.GothamBold
     label.TextSize = 12
     label.TextStrokeTransparency = 0.5
+    label.RichText = true
     label.Parent = billboard
 
-    ESPData[player] = {
-        char = char,
-        highlight = h,
-        skeletonLines = skeletonLines,
-        billboard = billboard,
-        label = label
-    }
-end
-
-local function RemoveESP(player)
-    local data = ESPData[player]
-    if data then
-        if data.highlight and data.highlight.Parent then data.highlight:Destroy() end
-        for _, l in ipairs(data.skeletonLines) do
-            if l.line and l.line.Parent then l.line:Destroy() end
-        end
-        if data.billboard and data.billboard.Parent then data.billboard:Destroy() end
-        ESPData[player] = nil
-    end
+    data.billboard = billboard
+    data.label = label
 end
 
 local function HookPlayer(player)
     if player == LocalPlayer then return end
-    
-    local function onCharAdded(char)
-        task.wait(0.5) -- Espera o personagem carregar completamente no Workspace
-        if char and char.Parent then 
-            SetupESP(player, char) 
-        end
+
+    local function handleChar(char)
+        task.spawn(function()
+            if char then SetupESP(player, char) end
+        end)
     end
 
-    if player.Character then 
-        task.spawn(onCharAdded, player.Character) 
-    end
-    player.CharacterAdded:Connect(onCharAdded)
+    if player.Character then handleChar(player.Character) end
+    player.CharacterAdded:Connect(handleChar)
 end
 
 for _, p in ipairs(Players:GetPlayers()) do HookPlayer(p) end
@@ -803,8 +840,10 @@ Players.PlayerRemoving:Connect(RemoveESP)
 
 RunService.RenderStepped:Connect(function()
     local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
     local nearestPlayer = nil
-    if States.TargetNearestOnly and myRoot then
+    local filterByNearest = States.TargetNearestOnly and myRoot ~= nil
+    if filterByNearest then
         local nearestDist = math.huge
         for player, data in pairs(ESPData) do
             local char = data.char
@@ -823,42 +862,67 @@ RunService.RenderStepped:Connect(function()
 
     for player, data in pairs(ESPData) do
         local char = data.char
-        if char and char.Parent then
-            local visible = true
-            if States.TargetNearestOnly and nearestPlayer ~= player then
-                visible = false
+        if not char or not char.Parent then
+            RemoveESP(player)
+            continue
+        end
+
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health <= 0 then
+            if data.highlight then data.highlight.Enabled = false end
+            for _, l in ipairs(data.skeletonLines) do
+                if l.line then l.line.Visible = false end
             end
+            if data.billboard then data.billboard.Enabled = false end
+            continue
+        end
 
-            local isAlly = player.Team == LocalPlayer.Team
-            local currentColor = isAlly and States.AllyColor or States.ESPColor
+        local visible = true
+        if filterByNearest and nearestPlayer and nearestPlayer ~= player then
+            visible = false
+        end
 
+        local isAlly = false
+        if player.Team ~= nil and LocalPlayer.Team ~= nil then
+            isAlly = (player.Team == LocalPlayer.Team)
+        end
+        local currentColor = isAlly and States.AllyColor or States.ESPColor
+
+        if data.highlight and data.highlight.Parent then
             data.highlight.Enabled = States.Wallhack and visible
             data.highlight.FillColor = currentColor
             data.highlight.OutlineColor = currentColor
+        end
 
-            for _, l in ipairs(data.skeletonLines) do
+        for _, l in ipairs(data.skeletonLines) do
+            if l.line and l.line.Parent and l.p1.Parent and l.p2.Parent then
                 l.line.Visible = States.Skeleton and visible
                 l.line.Color3 = currentColor
-                l.line.Length = (l.p1.Position - l.p2.Position).Magnitude
+                l.line.Length = (l.p2.Position - l.p1.Position).Magnitude
                 l.line.CFrame = CFrame.new(l.p1.Position, l.p2.Position)
             end
+        end
 
+        if data.billboard and data.label and data.billboard.Parent then
             data.billboard.Enabled = States.InfoESP and visible
             if States.InfoESP and visible then
                 local root = char:FindFirstChild("HumanoidRootPart")
-                local hum = char:FindFirstChildOfClass("Humanoid")
                 if root and hum and myRoot then
                     local dist = math.floor((myRoot.Position - root.Position).Magnitude)
                     local hp = math.floor(hum.Health)
-                    local text = string.format("<font color=\"rgb(%d,%d,%d)\">%s</font>", 
-                        currentColor.R*255, currentColor.G*255, currentColor.B*255, player.Name)
-                     local infoColor = States.TextGray
-                     local infoText = string.format("\n<font color=\"rgb(%d,%d,%d)\">", infoColor.R*255, infoColor.G*255, infoColor.B*255)
-                    if States.ShowHealth then infoText = infoText .. string.format("HP: %d", hp) end
-                    if States.ShowDistance then infoText = infoText .. string.format(" | Dist: %d", dist) end
-                    infoText = infoText .. "</font>"
-                    data.label.Text = text .. infoText
-                    data.label.RichText = true
+                    local nameText = string.format(
+                        '<font color="rgb(%d,%d,%d)">%s</font>',
+                        currentColor.R * 255, currentColor.G * 255, currentColor.B * 255,
+                        player.Name
+                    )
+                    local info = {}
+                    if States.ShowHealth then table.insert(info, "HP: " .. hp) end
+                    if States.ShowDistance then table.insert(info, "Dist: " .. dist) end
+                    local infoText = ""
+                    if #info > 0 then
+                        infoText = '\n<font color="rgb(132,132,158)">' .. table.concat(info, " | ") .. '</font>'
+                    end
+                    data.label.Text = nameText .. infoText
                     data.label.TextColor3 = currentColor
                 end
             end
@@ -866,6 +930,9 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
+-- =====================================================================
+-- COMBAT
+-- =====================================================================
 local function GetClosestPlayer()
     local closest = nil
     local shortestDist = math.huge
@@ -873,11 +940,11 @@ local function GetClosestPlayer()
     for _, player in ipairs(Players:GetPlayers()) do
         if player == LocalPlayer then continue end
         local char = player.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
         local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if root and hum and hum.Health > 0 then
-            local screenPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(root.Position)
-            if onScreen then
+        local part = char and (char:FindFirstChild(States.AimPart) or char:FindFirstChild("HumanoidRootPart"))
+        if part and hum and hum.Health > 0 then
+            local screenPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(part.Position)
+            if onScreen and screenPos.Z > 0 then
                 local dist = (Vector2.new(mousePos.X, mousePos.Y) - Vector2.new(screenPos.X, screenPos.Y)).Magnitude
                 if dist < shortestDist then
                     shortestDist = dist
@@ -893,7 +960,8 @@ RunService.RenderStepped:Connect(function()
     if States.Aimbot and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
         local target = GetClosestPlayer()
         if target and target.Character then
-            local part = target.Character:FindFirstChild(States.AimPart) or target.Character:FindFirstChild("HumanoidRootPart")
+            local part = target.Character:FindFirstChild(States.AimPart)
+                or target.Character:FindFirstChild("HumanoidRootPart")
             if part then
                 local cam = workspace.CurrentCamera
                 cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
@@ -902,20 +970,28 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
-local oldIndex = hookmetamethod(game, "__index", function(self, key)
-    if States.SilentAim and self == workspace.CurrentCamera and key == "CFrame" then
-        local target = GetClosestPlayer()
-        if target and target.Character then
-            local part = target.Character:FindFirstChild(States.AimPart) or target.Character:FindFirstChild("HumanoidRootPart")
-            if part then
-                return CFrame.new(workspace.CurrentCamera.CFrame.Position, part.Position)
+if hookmetamethod then
+    pcall(function()
+        local oldIndex
+        oldIndex = hookmetamethod(game, "__index", function(self, key)
+            if States.SilentAim and self == workspace.CurrentCamera and key == "CFrame" then
+                local target = GetClosestPlayer()
+                if target and target.Character then
+                    local part = target.Character:FindFirstChild(States.AimPart)
+                        or target.Character:FindFirstChild("HumanoidRootPart")
+                    if part then
+                        return CFrame.new(workspace.CurrentCamera.CFrame.Position, part.Position)
+                    end
+                end
             end
-        end
-    end
-    return oldIndex(self, key)
-end)
+            return oldIndex(self, key)
+        end)
+    end)
+end
 
--- [[ NOCLIP ]]
+-- =====================================================================
+-- NOCLIP
+-- =====================================================================
 local NoclipOriginal = {}
 
 RunService.Stepped:Connect(function()
@@ -942,7 +1018,9 @@ RunService.Stepped:Connect(function()
     end
 end)
 
--- [[ SPEED HACK ]]
+-- =====================================================================
+-- SPEED HACK
+-- =====================================================================
 local function UpdateSpeed()
     local char = LocalPlayer.Character
     if not char then return end
@@ -960,4 +1038,20 @@ LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.5)
     NoclipOriginal = {}
     UpdateSpeed()
+end)
+
+-- =====================================================================
+-- ANTI-AFK
+-- =====================================================================
+task.spawn(function()
+    while true do
+        task.wait(60)
+        if States.AntiAFK then
+            pcall(function()
+                local vu = game:GetService("VirtualUser")
+                vu:CaptureController()
+                vu:ClickButton2(Vector2.new())
+            end)
+        end
+    end
 end)
