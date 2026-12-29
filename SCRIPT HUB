@@ -17,7 +17,6 @@ end)
 -- [[ ESTADOS ]]
 local States = {
     Wallhack = false,
-    Skeleton = false,
     InfoESP = false,
     Noclip = false,
     SpeedHack = false,
@@ -30,8 +29,12 @@ local States = {
     ShowHealth = true,
     ShowDistance = true,
     TargetNearestOnly = false,
-    ESPColor = Color3.fromRGB(142, 82, 255),
-    AllyColor = Color3.fromRGB(0, 255, 127),
+
+    -- Roxo forte
+    ESPColor = Color3.fromRGB(155, 0, 255),
+    AllyColor = Color3.fromRGB(155, 0, 255),
+    HighlightFillTransparency = 0.35,
+    HighlightOutlineTransparency = 0,
 
     BgMain = Color3.fromRGB(12, 12, 17),
     BgSidebar = Color3.fromRGB(13, 13, 18),
@@ -441,6 +444,7 @@ local function CreateBlossomColorInput(parent, labelText, order, callback)
             if r and g and b then
                 local newColor = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b))
                 States.ESPColor = newColor
+                States.AllyColor = newColor
                 if callback then callback(newColor) end
             end
         end
@@ -454,9 +458,8 @@ end
 -- =====================================================================
 CreateGroupHeader(LeftCol, "ESP Core", 1)
 local espCard = CreateCard(LeftCol, 2)
-CreateBlossomToggle(espCard, "Wallhack (Highlight + Box)", "Wallhack", 1)
-CreateBlossomToggle(espCard, "Skeleton ESP (2D)", "Skeleton", 2)
-CreateBlossomToggle(espCard, "Player Info (HP / Dist)", "InfoESP", 3)
+CreateBlossomToggle(espCard, "Wallhack (3D Highlight)", "Wallhack", 1)
+CreateBlossomToggle(espCard, "Player Info (Name / HP / Dist)", "InfoESP", 3)
 
 CreateGroupHeader(LeftCol, "Appearance", 3)
 local appearCard = CreateCard(LeftCol, 4)
@@ -481,7 +484,6 @@ CreateGroupHeader(RightCol, "Quick Actions", 5)
 local quickCard = CreateCard(RightCol, 6)
 CreateBlossomToggle(quickCard, "Enable All ESP", "MasterESP", 1, function(on)
     SetState("Wallhack", on)
-    SetState("Skeleton", on)
     SetState("InfoESP", on)
 end)
 
@@ -699,63 +701,15 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 -- =====================================================================
--- ESP 2D LAYER (CORRIGIDO — skeleton em layer própria + box por Head/pés)
+-- ESP 3D (Highlight Roxo Forte + Billboard com Nome Amarelo, HP Verde e Dist Vermelho)
 -- =====================================================================
-local ESPGui = Instance.new("ScreenGui")
-ESPGui.Name = "Blossom_ESP_Layer"
-ESPGui.Parent = game.CoreGui
-ESPGui.ResetOnSpawn = false
-ESPGui.DisplayOrder = 10
-ESPGui.IgnoreGuiInset = false
-
--- Layer de tela cheia SÓ para skeleton (coordenadas absolutas de viewport)
-local SkeletonLayer = Instance.new("Frame")
-SkeletonLayer.Name = "SkeletonLayer"
-SkeletonLayer.Size = UDim2.new(1, 0, 1, 0)
-SkeletonLayer.Position = UDim2.new(0, 0, 0, 0)
-SkeletonLayer.BackgroundTransparency = 1
-SkeletonLayer.BorderSizePixel = 0
-SkeletonLayer.Parent = ESPGui
-
 local ESPData = {}
-
-local R15_JOINTS = {
-    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
-    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
-    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
-    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}
-}
-local R6_JOINTS = {
-    {"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"},
-    {"Torso", "Left Leg"}, {"Torso", "Right Leg"}
-}
-
-local function GetJointsFor(char)
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum and hum.RigType == Enum.HumanoidRigType.R15 then
-        return R15_JOINTS
-    end
-    return R6_JOINTS
-end
-
-local function Create2DLine()
-    local f = Instance.new("Frame")
-    f.BackgroundColor3 = States.ESPColor
-    f.BorderSizePixel = 0
-    f.AnchorPoint = Vector2.new(0.5, 0.5)
-    f.Size = UDim2.new(0, 0, 0, 2)
-    f.Visible = false
-    f.ZIndex = 5
-    f.Parent = SkeletonLayer
-    return f
-end
 
 local function RemoveESP(player)
     local data = ESPData[player]
     if not data then return end
     if data.highlight and data.highlight.Parent then data.highlight:Destroy() end
-    if data.root and data.root.Parent then data.root:Destroy() end
+    if data.billboard and data.billboard.Parent then data.billboard:Destroy() end
     ESPData[player] = nil
 end
 
@@ -781,109 +735,54 @@ local function SetupESP(player, char)
 
     RemoveESP(player)
 
+    local strongPurple = States.ESPColor
+
+    -- 3D Highlight (roxo forte)
     local h = Instance.new("Highlight")
     h.Name = "ESP_Highlight"
     h.Adornee = char
-    h.FillTransparency = 0.7
-    h.OutlineTransparency = 0.2
+    h.FillColor = strongPurple
+    h.OutlineColor = strongPurple
+    h.FillTransparency = States.HighlightFillTransparency
+    h.OutlineTransparency = States.HighlightOutlineTransparency
     h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     h.Enabled = false
     h.Parent = char
 
-    local root = Instance.new("Frame")
-    root.Name = "ESP_" .. player.Name
-    root.BackgroundTransparency = 1
-    root.BorderSizePixel = 0
-    root.ClipsDescendants = false
-    root.Size = UDim2.new(0, 0, 0, 0)
-    root.Position = UDim2.new(0, 0, 0, 0)
-    root.Visible = false
-    root.Parent = ESPGui
+    -- BillboardGui preso ao Head
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP_Info"
+    billboard.Size = UDim2.new(0, 170, 0, 44)
+    billboard.AlwaysOnTop = true
+    billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+    billboard.Enabled = false
+    billboard.Parent = char
 
-    local box = Instance.new("Frame")
-    box.BackgroundTransparency = 1
-    box.BorderSizePixel = 0
-    box.Size = UDim2.new(1, 0, 1, 0)
-    box.Visible = false
-    box.ZIndex = 2
-    box.Parent = root
-    local boxStroke = AddStroke(box, States.ESPColor, 1.5)
+    local label = Instance.new("TextLabel")
+    label.Name = "InfoLabel"
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.TextStrokeTransparency = 0.4
+    label.RichText = true
+    label.TextYAlignment = Enum.TextYAlignment.Bottom
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.Parent = billboard
 
-    local healthBg = Instance.new("Frame")
-    healthBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    healthBg.BorderSizePixel = 0
-    healthBg.Size = UDim2.new(0, 3, 1, 0)
-    healthBg.Position = UDim2.new(0, -7, 0, 0)
-    healthBg.Visible = false
-    healthBg.ZIndex = 3
-    healthBg.Parent = root
-
-    local healthFill = Instance.new("Frame")
-    healthFill.BackgroundColor3 = Color3.fromRGB(0, 255, 127)
-    healthFill.BorderSizePixel = 0
-    healthFill.Size = UDim2.new(1, 0, 1, 0)
-    healthFill.AnchorPoint = Vector2.new(0, 1)
-    healthFill.Position = UDim2.new(0, 0, 1, 0)
-    healthFill.Parent = healthBg
-
-    local nameLbl = Instance.new("TextLabel")
-    nameLbl.BackgroundTransparency = 1
-    nameLbl.Size = UDim2.new(1, 100, 0, 16)
-    nameLbl.Position = UDim2.new(0.5, -50, 0, -20)
-    nameLbl.TextColor3 = States.ESPColor
-    nameLbl.Font = Enum.Font.GothamBold
-    nameLbl.TextSize = 13
-    nameLbl.TextStrokeTransparency = 0.5
-    nameLbl.Visible = false
-    nameLbl.ZIndex = 6
-    nameLbl.Parent = root
-
-    local infoLbl = Instance.new("TextLabel")
-    infoLbl.BackgroundTransparency = 1
-    infoLbl.Size = UDim2.new(1, 120, 0, 14)
-    infoLbl.Position = UDim2.new(0.5, -60, 1, 2)
-    infoLbl.TextColor3 = Color3.fromRGB(220, 220, 230)
-    infoLbl.Font = Enum.Font.GothamMedium
-    infoLbl.TextSize = 11
-    infoLbl.TextStrokeTransparency = 0.5
-    infoLbl.Visible = false
-    infoLbl.ZIndex = 6
-    infoLbl.Parent = root
-
-    local skelLines = {}
-    for _ = 1, 15 do
-        table.insert(skelLines, Create2DLine())
-    end
-
-    ESPData[player] = {
+    local data = {
         char = char,
         highlight = h,
-        root = root,
-        box = box,
-        boxStroke = boxStroke,
-        healthBg = healthBg,
-        healthFill = healthFill,
-        nameLbl = nameLbl,
-        infoLbl = infoLbl,
-        skelLines = skelLines,
-        skelData = {},
+        billboard = billboard,
+        label = label,
     }
-    local data = ESPData[player]
+    ESPData[player] = data
 
     task.spawn(function()
         local ok = WaitForCharacter(char, 15)
         if not ok or not char:IsDescendantOf(workspace) then return end
         if ESPData[player] ~= data then return end
-
-        local lines = {}
-        for _, joint in ipairs(GetJointsFor(char)) do
-            local p1 = char:FindFirstChild(joint[1])
-            local p2 = char:FindFirstChild(joint[2])
-            if p1 and p2 then
-                table.insert(lines, { p1 = p1, p2 = p2 })
-            end
-        end
-        data.skelData = lines
+        billboard.Adornee = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
     end)
 end
 
@@ -903,11 +802,10 @@ Players.PlayerAdded:Connect(HookPlayer)
 Players.PlayerRemoving:Connect(RemoveESP)
 
 -- =====================================================================
--- RENDER LOOP 2D ESP (box alinhada + skeleton em coordenadas absolutas)
+-- RENDER LOOP 3D ESP
 -- =====================================================================
 RunService.RenderStepped:Connect(function()
     local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-    local camRight = Camera.CFrame.RightVector
 
     local nearestPlayer = nil
     local filterByNearest = States.TargetNearestOnly and myRoot ~= nil
@@ -937,12 +835,10 @@ RunService.RenderStepped:Connect(function()
 
         local hum = char:FindFirstChildOfClass("Humanoid")
         local rootPart = char:FindFirstChild("HumanoidRootPart")
-        local head = char:FindFirstChild("Head")
 
-        if not hum or hum.Health <= 0 or not rootPart or not head then
+        if not hum or hum.Health <= 0 or not rootPart then
             if data.highlight then data.highlight.Enabled = false end
-            data.root.Visible = false
-            for _, l in ipairs(data.skelLines) do l.Visible = false end
+            if data.billboard then data.billboard.Enabled = false end
             continue
         end
 
@@ -951,126 +847,52 @@ RunService.RenderStepped:Connect(function()
             visible = false
         end
 
-        local isAlly = false
-        if player.Team ~= nil and LocalPlayer.Team ~= nil then
-            isAlly = (player.Team == LocalPlayer.Team)
-        end
-        local color = isAlly and States.AllyColor or States.ESPColor
-
+        -- Highlight sempre em roxo forte
         if data.highlight then
             data.highlight.Enabled = States.Wallhack and visible
-            data.highlight.FillColor = color
-            data.highlight.OutlineColor = color
+            data.highlight.FillColor = States.ESPColor
+            data.highlight.OutlineColor = States.ESPColor
+            data.highlight.FillTransparency = States.HighlightFillTransparency
+            data.highlight.OutlineTransparency = States.HighlightOutlineTransparency
         end
 
-        -- Box 2D baseada em Head (topo) até pés (HRP - 3 studs), alinhada à câmera
-        local hipHeight = hum.HipHeight
-        local hipHeight = hum.HipHeight
-        local footY = rootPart.Position.Y - (hipHeight + 2)
-        local topY = head.Position.Y + 0.2
+        -- Info (Username amarelo + HP verde + Dist vermelho)
+        if data.billboard and data.label then
+            if not data.billboard.Adornee or not data.billboard.Adornee.Parent then
+                data.billboard.Adornee = char:FindFirstChild("Head") or rootPart
+            end
 
-        local centerX, centerZ = rootPart.Position.X, rootPart.Position.Z
-        local halfW = 2.1
+            data.billboard.Enabled = States.InfoESP and visible
+            if States.InfoESP and visible then
+                local infoParts = {}
 
-        local topCenter = Vector3.new(centerX, topY, centerZ)
-        local bottomCenter = Vector3.new(centerX, footY, centerZ)
-        local leftTop = topCenter - camRight * halfW
-        local rightTop = topCenter + camRight * halfW
-        local leftBottom = bottomCenter - camRight * halfW
-        local rightBottom = bottomCenter + camRight * halfW
+                if States.ShowHealth then
+                    table.insert(infoParts, string.format(
+                        '<font color="rgb(0, 255, 80)">HP: %d</font>',
+                        math.floor(hum.Health)
+                    ))
+                end
 
-        local vTL, onTL = Camera:WorldToViewportPoint(leftTop)
-        local vTR, onTR = Camera:WorldToViewportPoint(rightTop)
-        local vBL, onBL = Camera:WorldToViewportPoint(leftBottom)
-        local vBR, onBR = Camera:WorldToViewportPoint(rightBottom)
-
-        if vTL.Z > 0 and vTR.Z > 0 and vBL.Z > 0 and vBR.Z > 0 then
-            local minX = math.min(vTL.X, vTR.X, vBL.X, vBR.X)
-            local maxX = math.max(vTL.X, vTR.X, vBL.X, vBR.X)
-            local minY = math.min(vTL.Y, vTR.Y, vBL.Y, vBR.Y)
-            local maxY = math.max(vTL.Y, vTR.Y, vBL.Y, vBR.Y)
-
-            local boxW = math.max(maxX - minX, 8)
-            local boxH = math.max(maxY - minY, 16)
-
-            if visible then
-                data.root.Visible = true
-                data.root.Position = UDim2.new(0, minX, 0, minY)
-                data.root.Size = UDim2.new(0, boxW, 0, boxH)
-
-                data.box.Visible = States.Wallhack
-                data.boxStroke.Color = color
-                data.boxStroke.Thickness = 1.5
-
-                if States.InfoESP then
-                    data.healthBg.Visible = States.ShowHealth
-                    local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-                    data.healthFill.Size = UDim2.new(1, 0, ratio, 0)
-                    data.healthFill.BackgroundColor3 =
-                        ratio > 0.5 and Color3.fromRGB(0, 255, 127) or
-                        ratio > 0.25 and Color3.fromRGB(255, 200, 0) or
-                                          Color3.fromRGB(255, 60, 60)
-
-                    data.nameLbl.Visible = true
-                    data.nameLbl.Text = player.Name
-                    data.nameLbl.TextColor3 = color
-
+                if States.ShowDistance then
                     local dist = myRoot and math.floor((myRoot.Position - rootPart.Position).Magnitude) or 0
-                    local info = {}
-                    if States.ShowHealth then table.insert(info, "HP: " .. math.floor(hum.Health)) end
-                    if States.ShowDistance then table.insert(info, "Dist: " .. dist) end
-                    data.infoLbl.Visible = (#info > 0)
-                    data.infoLbl.Text = table.concat(info, " | ")
-                else
-                    data.healthBg.Visible = false
-                    data.nameLbl.Visible = false
-                    data.infoLbl.Visible = false
+                    table.insert(infoParts, string.format(
+                        '<font color="rgb(255, 60, 60)">Dist: %d</font>',
+                        dist
+                    ))
                 end
-            else
-                data.root.Visible = false
-            end
-        else
-            data.root.Visible = false
-            visible = false
-        end
 
-        -- Skeleton 2D (parent = SkeletonLayer em tela cheia → coords absolutas)
-        local idx = 0
-        if States.Skeleton and visible and #data.skelData > 0 then
-            for _, joint in ipairs(data.skelData) do
-                idx = idx + 1
-                local line = data.skelLines[idx]
-                if line then
-                    if joint.p1.Parent and joint.p2.Parent then
-                        local vp1, on1 = Camera:WorldToViewportPoint(joint.p1.Position)
-                        local vp2, on2 = Camera:WorldToViewportPoint(joint.p2.Position)
-                        if vp1.Z > 0 and vp2.Z > 0 and on1 and on2 then
-                            local dx = vp2.X - vp1.X
-                            local dy = vp2.Y - vp1.Y
-                            local len = math.sqrt(dx * dx + dy * dy)
-                            if len > 1 then
-                                line.Visible = true
-                                line.BackgroundColor3 = color
-                                line.Size = UDim2.new(0, len, 0, 2)
-                                line.Position = UDim2.new(0, (vp1.X + vp2.X) / 2, 0, (vp1.Y + vp2.Y) / 2)
-                                line.Rotation = math.deg(math.atan2(dy, dx))
-                            else
-                                line.Visible = false
-                            end
-                        else
-                            line.Visible = false
-                        end
-                    else
-                        line.Visible = false
-                    end
+                local nameLine = string.format(
+                    '<font color="rgb(255, 255, 0)">%s</font>',
+                    player.Name
+                )
+                local infoLine = table.concat(infoParts, " | ")
+
+                if #infoParts > 0 then
+                    data.label.Text = nameLine .. "\n" .. infoLine
+                else
+                    data.label.Text = nameLine
                 end
             end
-        end
-        for i = idx + 1, #data.skelLines do
-            data.skelLines[i].Visible = false
-        end
-        if not States.Skeleton or not visible then
-            for _, l in ipairs(data.skelLines) do l.Visible = false end
         end
     end
 end)
